@@ -1,4 +1,7 @@
-"""统一资源接口：查询、导出、登记和动作按模块 key 分派到领域服务。"""
+"""统一资源接口：查询、导出、登记和动作按模块 key 分派到领域服务。
+
+v2 增强：支持跨模块前置校验和副作用传播。
+"""
 from __future__ import annotations
 
 import csv
@@ -94,5 +97,42 @@ def create_entry(module: str, payload: EntryPayload) -> ActionResult:
 @router.post("/{module}/{entry_id}/actions", response_model=ActionResult)
 def run_action(module: str, entry_id: int, payload: ActionPayload) -> ActionResult:
     service = require_service(module)
-    entry, message = service.run_action(entry_id, payload.action.strip())
-    return ActionResult(ok=entry is not None, message=message, entry=entry)
+    entry, message, side_effects = service.run_action(entry_id, payload.action.strip())
+    return ActionResult(
+        ok=entry is not None,
+        message=message,
+        entry=entry,
+        side_effects=[
+            {"module": se.target_module, "field": se.target_field,
+             "status": se.target_status, "effect": se.side_effect}
+            for se in side_effects
+        ],
+    )
+
+
+@router.get("/{module}/{entry_id}/cross-status")
+def get_cross_module_status(module: str, entry_id: int) -> dict[str, Any]:
+    """查询一条记录的上下游模块关联状态。"""
+    service = require_service(module)
+    result = service.cross_module_status(entry_id)
+    if "error" in result:
+        raise HTTPException(status_code=404, detail=result["error"])
+    return result
+
+
+@router.get("/{module}/snapshot")
+def get_module_snapshot(module: str) -> dict[str, Any]:
+    """获取模块领域快照。"""
+    service = require_service(module)
+    return service.domain_snapshot()
+
+
+@router.get("/{module}/consumers")
+def get_consumers(module: str) -> dict[str, Any]:
+    """获取消费本模块数据的下游模块。"""
+    service = require_service(module)
+    return {
+        "module": module,
+        "consumers": service.get_consumer_modules(),
+        "dependencies": service.get_dependency_modules(),
+    }
