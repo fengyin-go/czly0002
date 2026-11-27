@@ -12,7 +12,7 @@ class StorageRecordService(BaseModuleService):
     ENTITY = "堆场记录"
     MODULE_LABEL = "堆场记录"
     LIST_FIELDS = ["堆场编号", "存放区域", "入库时刻", "保管人员",
-                   "批次数", "总吨数", "品种清单", "库存状态",
+                   "批次数", "总吨数", "品种清单", "存放状态",
                    "责任岗位", "登记批号", "业务版本", "补充说明"]
     REQUIRED_FIELDS = ["堆场编号", "存放区域", "入库时刻", "保管人员"]
     STATUS_ORDER = ["草稿", "待确认", "已确认", "已撤回"]
@@ -53,11 +53,11 @@ class StorageRecordService(BaseModuleService):
         return store.find_all_by_field(self.MODULE, "存放区域", area)
 
     def active_storage_risk(self) -> list[dict[str, Any]]:
-        return [r for r in store.rows(self.MODULE) if r.get("库存状态") == "出险"]
+        return [r for r in store.rows(self.MODULE) if r.get("存放状态") == "出险"]
 
-    def inventory_summary(self) -> dict[str, Any]:
+    def storage_summary(self) -> dict[str, Any]:
         rows = store.rows(self.MODULE)
         return {"total_sites": len(rows),
-                "active": sum(1 for r in rows if r.get("库存状态") == "正常存放"),
-                "at_risk": sum(1 for r in rows if r.get("库存状态") == "出险"),
+                "active": sum(1 for r in rows if r.get("存放状态") == "正常存放"),
+                "at_risk": sum(1 for r in rows if r.get("存放状态") == "出险"),
                 "total_tons": sum(float(r.get("总吨数", 0) or 0) for r in rows)}
